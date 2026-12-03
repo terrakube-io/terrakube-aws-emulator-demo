@@ -24,6 +24,8 @@ resource "terrakube_organization_template" "plan_apply" {
         name: "Apply"
         step: 200
   EOF
+
+  depends_on = [terrakube_team.admin]
 }
 
 resource "terrakube_organization_template" "destroy" {
@@ -37,6 +39,8 @@ resource "terrakube_organization_template" "destroy" {
         name: "Destroy"
         step: 100
   EOF
+
+  depends_on = [terrakube_team.admin]
 }
 
 resource "terrakube_organization_variable" "aws_endpoint_url" {
@@ -47,6 +51,8 @@ resource "terrakube_organization_variable" "aws_endpoint_url" {
   category        = "ENV"
   sensitive       = false
   hcl             = false
+
+  depends_on = [terrakube_team.admin]
 }
 
 resource "terrakube_organization_variable" "aws_access_key_id" {
@@ -57,6 +63,8 @@ resource "terrakube_organization_variable" "aws_access_key_id" {
   category        = "ENV"
   sensitive       = false
   hcl             = false
+
+  depends_on = [terrakube_team.admin]
 }
 
 resource "terrakube_organization_variable" "aws_secret_access_key" {
@@ -67,6 +75,8 @@ resource "terrakube_organization_variable" "aws_secret_access_key" {
   category        = "ENV"
   sensitive       = true
   hcl             = false
+
+  depends_on = [terrakube_team.admin]
 }
 
 resource "terrakube_organization_variable" "aws_default_region" {
@@ -77,6 +87,8 @@ resource "terrakube_organization_variable" "aws_default_region" {
   category        = "ENV"
   sensitive       = false
   hcl             = false
+
+  depends_on = [terrakube_team.admin]
 }
 
 # Projects
@@ -84,18 +96,24 @@ resource "terrakube_project" "platform_foundation" {
   name            = "platform-foundation"
   organization_id = terrakube_organization.demo.id
   description     = "Core VPC networking and security foundation"
+
+  depends_on = [terrakube_team.admin]
 }
 
 resource "terrakube_project" "platform_data" {
   name            = "platform-data"
   organization_id = terrakube_organization.demo.id
   description     = "Shared storage and data resources"
+
+  depends_on = [terrakube_team.admin]
 }
 
 resource "terrakube_project" "app_services" {
   name            = "app-services"
   organization_id = terrakube_organization.demo.id
   description     = "Application compute and load balancers"
+
+  depends_on = [terrakube_team.admin]
 }
 
 # Private Terrakube Registry Modules
@@ -107,6 +125,8 @@ resource "terrakube_module" "network" {
   source          = var.demo_repository_url
   folder          = "/modules/network/"
   tag_prefix      = "network/"
+
+  depends_on = [terrakube_team.admin]
 }
 
 resource "terrakube_module" "s3_bucket" {
@@ -117,6 +137,8 @@ resource "terrakube_module" "s3_bucket" {
   source          = var.demo_repository_url
   folder          = "/modules/s3-bucket/"
   tag_prefix      = "s3-bucket/"
+
+  depends_on = [terrakube_team.admin]
 }
 
 resource "terrakube_module" "app_compute" {
@@ -127,6 +149,8 @@ resource "terrakube_module" "app_compute" {
   source          = var.demo_repository_url
   folder          = "/modules/app-compute/"
   tag_prefix      = "app-compute/"
+
+  depends_on = [terrakube_team.admin]
 }
 
 # Workspaces
@@ -191,6 +215,8 @@ resource "terrakube_policy_set" "required_tags" {
   repository        = var.demo_repository_url
   branch            = "main"
   folder            = "policies/required-tags"
+
+  depends_on = [terrakube_team.admin]
 }
 
 resource "terrakube_policy_set" "security_guardrails" {
@@ -202,6 +228,8 @@ resource "terrakube_policy_set" "security_guardrails" {
   repository        = var.demo_repository_url
   branch            = "main"
   folder            = "policies/security-guardrails"
+
+  depends_on = [terrakube_team.admin]
 }
 
 resource "terrakube_policy_attachment" "security_platform_data" {
