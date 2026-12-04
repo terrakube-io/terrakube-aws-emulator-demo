@@ -57,6 +57,40 @@ deny contains violation if {
 	}
 }
 
+# Rule 4: RDS instances must enable storage encryption
+deny contains violation if {
+	some res in input.resource_changes
+	res.mode == "managed"
+	res.type == "aws_db_instance"
+	is_create_or_update(res)
+
+	after := object.get(res.change, "after", {})
+	object.get(after, "storage_encrypted", false) != true
+
+	violation := {
+		"rule_id": "aws_rds_encryption_required",
+		"resource": res.address,
+		"message": "RDS instances must enable storage encryption (storage_encrypted = true).",
+	}
+}
+
+# Rule 5: RDS instances must not be publicly accessible
+deny contains violation if {
+	some res in input.resource_changes
+	res.mode == "managed"
+	res.type == "aws_db_instance"
+	is_create_or_update(res)
+
+	after := object.get(res.change, "after", {})
+	object.get(after, "publicly_accessible", false) == true
+
+	violation := {
+		"rule_id": "aws_rds_not_publicly_accessible",
+		"resource": res.address,
+		"message": "RDS instances must not be publicly accessible (publicly_accessible = false).",
+	}
+}
+
 is_create_or_update(res) if {
 	"create" in res.change.actions
 }

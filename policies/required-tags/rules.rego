@@ -8,6 +8,8 @@ taggable_types := {
 	"aws_instance",
 	"aws_lb",
 	"aws_lambda_function",
+	"aws_db_instance",
+	"aws_eks_cluster",
 }
 
 required_tag_keys := {"Environment", "Owner"}

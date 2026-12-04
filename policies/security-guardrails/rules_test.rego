@@ -97,3 +97,58 @@ test_ec2_disallowed_instance_type_denied if {
 	some v in violations
 	v.rule_id == "aws_ec2_allowed_instance_types"
 }
+
+test_rds_compliant_passes if {
+	plan := {"resource_changes": [{
+		"address": "aws_db_instance.db",
+		"type": "aws_db_instance",
+		"mode": "managed",
+		"change": {
+			"actions": ["create"],
+			"after": {
+				"storage_encrypted": true,
+				"publicly_accessible": false,
+			},
+		},
+	}]}
+	violations := analysis.deny with input as plan
+	count(violations) == 0
+}
+
+test_rds_unencrypted_denied if {
+	plan := {"resource_changes": [{
+		"address": "aws_db_instance.db",
+		"type": "aws_db_instance",
+		"mode": "managed",
+		"change": {
+			"actions": ["create"],
+			"after": {
+				"storage_encrypted": false,
+				"publicly_accessible": false,
+			},
+		},
+	}]}
+	violations := analysis.deny with input as plan
+	count(violations) == 1
+	some v in violations
+	v.rule_id == "aws_rds_encryption_required"
+}
+
+test_rds_publicly_accessible_denied if {
+	plan := {"resource_changes": [{
+		"address": "aws_db_instance.db",
+		"type": "aws_db_instance",
+		"mode": "managed",
+		"change": {
+			"actions": ["create"],
+			"after": {
+				"storage_encrypted": true,
+				"publicly_accessible": true,
+			},
+		},
+	}]}
+	violations := analysis.deny with input as plan
+	count(violations) == 1
+	some v in violations
+	v.rule_id == "aws_rds_not_publicly_accessible"
+}
