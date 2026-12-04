@@ -83,8 +83,8 @@ locals {
     for i in local.fleet_indices : format("fleet-finops-%04d", i) => {
       project     = "finops-workloads"
       folder      = "/workspaces/07-finops-app"
-      template    = "plan_infracost_apply"
-      description = "Generated fleet FinOps workspace #${i} (Infracost template)"
+      template    = "plan_apply"
+      description = "Generated fleet FinOps workspace #${i} (native Infracost via INFRACOST_API_KEY)"
       tf_vars = {
         name_prefix = format("fleet-finops-%04d", i)
         bucket_name = format("simple-aws-emu-finops-%04d", i)

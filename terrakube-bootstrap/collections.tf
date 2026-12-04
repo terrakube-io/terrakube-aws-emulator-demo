@@ -43,10 +43,10 @@ locals {
     "finops-workloads" = {
       name        = "col-finops-workloads"
       priority    = 50
-      description = "FinOps Infracost API key and budget metadata"
+      description = "FinOps native Infracost API key and budget metadata"
       items = [
         { key = "environment", value = "dev", category = "TERRAFORM", sensitive = false, desc = "Environment tag" },
-        { key = "INFRACOST_KEY", value = var.infracost_api_key, category = "ENV", sensitive = true, desc = "Infracost API key (replace dummy placeholder to enable live breakdown)" },
+        { key = "INFRACOST_API_KEY", value = var.infracost_api_key, category = "ENV", sensitive = true, desc = "Native Infracost API key (replace dummy placeholder to enable live cost breakdowns)" },
         { key = "COST_CENTER", value = "CC-FINOPS", category = "ENV", sensitive = false, desc = "FinOps cost center" },
         { key = "FINOPS_BUDGET_USD", value = "500", category = "ENV", sensitive = false, desc = "Monthly budget threshold" },
       ]

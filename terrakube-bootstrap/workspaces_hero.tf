@@ -39,8 +39,8 @@ locals {
     "07-finops-cost-demo" = {
       project     = "finops-workloads"
       folder      = "/workspaces/07-finops-app"
-      template    = "plan_infracost_apply"
-      description = "FinOps compute + S3 workload using Infracost template (dummy INFRACOST_KEY)"
+      template    = "plan_apply"
+      description = "FinOps compute + S3 workload using native Infracost via INFRACOST_API_KEY"
     }
     "08-chaos-plan-fail" = {
       project     = "sandbox-chaos"
@@ -69,10 +69,9 @@ locals {
   }
 
   template_ids = {
-    plan_apply           = terrakube_organization_template.plan_apply.id
-    plan_approval_apply  = terrakube_organization_template.plan_approval_apply.id
-    plan_infracost_apply = terrakube_organization_template.plan_infracost_apply.id
-    destroy              = terrakube_organization_template.destroy.id
+    plan_apply          = terrakube_organization_template.plan_apply.id
+    plan_approval_apply = terrakube_organization_template.plan_approval_apply.id
+    destroy             = terrakube_organization_template.destroy.id
   }
 }
 

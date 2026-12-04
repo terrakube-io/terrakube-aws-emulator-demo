@@ -37,7 +37,7 @@ An end-to-end Terrakube enterprise demo repository showcasing realistic multi-pr
 | `platform-data` | `col-platform-data` | `required-tags` + `security-guardrails` (`hard_mandatory`) | `Plan and Apply` | Encrypted S3 buckets & private RDS Postgres |
 | `app-services` | `col-app-services` | `required-tags` + `security-guardrails` (`hard_mandatory`) | `Plan and Apply` | EC2 + ALB workloads (triggered by foundation) |
 | `eks-platform` | `col-eks-platform` | `required-tags` + `security-guardrails` (`hard_mandatory`) | `Plan, Approval and Apply` | EKS clusters gated by `SECOPS_APPROVERS` |
-| `finops-workloads` | `col-finops-workloads` | `required-tags` (`soft_mandatory`) | `Plan with Infracost and Apply` | Uses `$INFRACOST_KEY` from collection |
+| `finops-workloads`    | `col-finops-workloads`    | `required-tags` (`soft_mandatory`)                        | `Plan and Apply`                    | Cost-monitored via native `INFRACOST_API_KEY` |
 | `sandbox-chaos` | `col-sandbox-chaos` | `required-tags` + `security-guardrails` (`hard_mandatory`) | Mixed (`Plan and Apply` / `Approval`) | Plan fail, apply fail, OPA block, approval gate |
 
 ## Demo LDAP Personas & Project RBAC
@@ -72,4 +72,4 @@ terraform apply -var="fleet_workspaces_per_project=332" -parallelism=30
 ```
 
 ### Enabling Live Infracost Pricing Breakdowns
-By default, `col-finops-workloads` stores `INFRACOST_KEY = "ico-dummy-replace-me"`. Replace it with a real Infracost API key either in the Terrakube UI (Organization → Collections → `col-finops-workloads`) or via `-var="infracost_api_key=<YOUR_KEY>"`.
+Terrakube natively runs Infracost when `INFRACOST_API_KEY` is present. By default, `col-finops-workloads` stores `INFRACOST_API_KEY = "ico-dummy-replace-me"`. Replace it with a real Infracost API key either in the Terrakube UI (Organization → Collections → `col-finops-workloads`) or via `-var="infracost_api_key=<YOUR_KEY>"`.
