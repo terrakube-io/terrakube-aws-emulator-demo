@@ -39,3 +39,16 @@ variable "terraform_version" {
   type        = string
   default     = "1.11.4"
 }
+
+variable "fleet_workspaces_per_project" {
+  description = "Number of generated fleet workspaces per project (7 -> ~53 total workspaces; 165 -> ~1,000; 332 -> ~2,000)."
+  type        = number
+  default     = 7
+}
+
+variable "infracost_api_key" {
+  description = "Infracost API key stored in col-finops-workloads. Replace the dummy default with a real key to run live Infracost pricing breakdowns."
+  type        = string
+  sensitive   = true
+  default     = "ico-dummy-replace-me"
+}

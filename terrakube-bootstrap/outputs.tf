@@ -5,29 +5,17 @@ output "organization_id" {
 
 output "project_ids" {
   description = "Created Terrakube project IDs."
-  value = {
-    platform_foundation = terrakube_project.platform_foundation.id
-    platform_data       = terrakube_project.platform_data.id
-    app_services        = terrakube_project.app_services.id
-  }
-}
-
-output "workspace_ids" {
-  description = "Created Terrakube workspace IDs."
-  value = {
-    platform_network = terrakube_workspace_vcs.platform_network.id
-    platform_storage = terrakube_workspace_vcs.platform_storage.id
-    app_workload     = terrakube_workspace_vcs.app_workload.id
-  }
+  value       = { for k, p in terrakube_project.this : k => p.id }
 }
 
 output "module_ids" {
   description = "Created Terrakube Registry module IDs."
-  value = {
-    network     = terrakube_module.network.id
-    s3_bucket   = terrakube_module.s3_bucket.id
-    app_compute = terrakube_module.app_compute.id
-  }
+  value       = { for k, m in terrakube_module.this : k => m.id }
+}
+
+output "collection_ids" {
+  description = "Created Terrakube Variable Collection IDs."
+  value       = { for k, c in terrakube_collection.this : k => c.id }
 }
 
 output "policy_set_ids" {
@@ -36,4 +24,19 @@ output "policy_set_ids" {
     required_tags       = terrakube_policy_set.required_tags.id
     security_guardrails = terrakube_policy_set.security_guardrails.id
   }
+}
+
+output "hero_workspace_ids" {
+  description = "Created hero workspace IDs."
+  value       = { for k, w in terrakube_workspace_vcs.hero : k => w.id }
+}
+
+output "fleet_workspace_count" {
+  description = "Number of generated fleet workspaces."
+  value       = length(terrakube_workspace_vcs.fleet)
+}
+
+output "total_workspace_count" {
+  description = "Total number of workspaces provisioned (hero + fleet)."
+  value       = length(terrakube_workspace_vcs.hero) + length(terrakube_workspace_vcs.fleet)
 }

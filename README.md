@@ -1,49 +1,75 @@
 # Terrakube + AWS Emulator End-to-End Demo
 
-An end-to-end Terrakube reference repository demonstrating how to deploy AWS infrastructure locally against the official [AWS Emulator](https://github.com/aws/aws-emulator) without a real AWS account.
-
-## What This Repository Demonstrates
-
-- **Private Terrakube Registry Modules** (`modules/`): Versioned via monorepo `folder` + `tag_prefix` (`network/v1.0.0`, `s3-bucket/v1.0.0`, `app-compute/v1.0.0`).
-- **Multi-Project Workspaces** (`workspaces/`): Organized into `platform-foundation`, `platform-data`, and `app-services`.
-- **Workspace Run Triggers**: Applying `01-platform-network` automatically queues a downstream run in `03-app-workload`.
-- **OPA Policy Governance** (`policies/`):
-  - `required-tags` (`soft_mandatory`): Enforces `Environment` and `Owner` tags (supports SecOps override).
-  - `security-guardrails` (`hard_mandatory`): Enforces S3 public access blocks, EC2 IMDSv2, and allowed instance types (`t3.micro`, `t3.small`, `t3.medium`).
-- **Declarative Bootstrap** (`terrakube-bootstrap/`): Uses `terraform-provider-terrakube` to provision the `simple-aws-emulator` organization and all Terrakube resources.
+An end-to-end Terrakube enterprise demo repository showcasing realistic multi-project governance, RBAC, Infracost, OPA policies, Run Triggers, Variable Collections, failure modes, and scalable fleets (from ~53 to 1,000–2,000+ workspaces) against the official [AWS Emulator](https://github.com/aws/aws-emulator) with zero real AWS spend.
 
 ## Repository Structure
 
 ```text
-├── modules/
-│   ├── network/                  # Tag: network/v1.0.0 (VPC, IGW, 2x subnets, SG)
-│   ├── s3-bucket/                # Tag: s3-bucket/v1.0.0 (S3 bucket, versioning, AES256, public access block)
-│   └── app-compute/              # Tag: app-compute/v1.0.0 (EC2 instance with IMDSv2 + ALB + TG + Listener)
-├── workspaces/
-│   ├── 01-platform-network/      # Project: platform-foundation (Upstream)
-│   ├── 02-platform-storage/      # Project: platform-data
-│   └── 03-app-workload/          # Project: app-services (Downstream via Run Trigger)
-├── policies/
-│   ├── required-tags/            # soft_mandatory OPA policy + unit tests
-│   └── security-guardrails/      # hard_mandatory OPA policy + unit tests
-└── terrakube-bootstrap/          # Terraform stack to provision simple-aws-emulator in Terrakube
+├── modules/                      # 6 Private Terrakube Registry modules (folder + tag_prefix)
+│   ├── network/                  # Tag: network/v1.0.0      (VPC, IGW, 2x subnets, SG)
+│   ├── s3-bucket/                # Tag: s3-bucket/v1.0.0    (S3 bucket, versioning, AES256, public access block)
+│   ├── app-compute/              # Tag: app-compute/v1.0.0  (EC2 IMDSv2 + ALB + TG + Listener)
+│   ├── rds-database/             # Tag: rds-database/v1.0.0 (PostgreSQL RDS + DB subnet group + SG)
+│   ├── eks-cluster/              # Tag: eks-cluster/v1.0.0  (EKS cluster + node group + IAM roles)
+│   └── ec2-service/              # Tag: ec2-service/v1.0.0  (Standalone EC2 + SG + IMDSv2)
+├── workspaces/                   # 10 reusable workspace definitions
+│   ├── 01-platform-network/
+│   ├── 02-platform-storage/
+│   ├── 03-app-workload/
+│   ├── 04-rds-database/
+│   ├── 05-eks-cluster/
+│   ├── 06-ec2-fleet/
+│   ├── 07-finops-app/
+│   ├── 08-chaos-plan-fail/
+│   ├── 09-chaos-apply-fail/
+│   └── 10-chaos-opa-hard-fail/
+├── policies/                     # OPA Rego Policy Bundles + Docker unit tests
+│   ├── required-tags/            # soft_mandatory (global)
+│   └── security-guardrails/      # hard_mandatory (project-scoped)
+└── terrakube-bootstrap/          # Pure Terraform stack provisioning simple-aws-emulator
 ```
 
-## Prerequisites
+## Projects, Governance & Templates
 
-1. Terrakube Dev Container running with `aws-emulator` at `https://aws-emulator.localhost`.
-2. Organization environment variables configured in Terrakube (provisioned automatically by `terrakube-bootstrap/`):
-   - `AWS_ENDPOINT_URL=https://aws-emulator.localhost`
-   - `AWS_ACCESS_KEY_ID=test`
-   - `AWS_SECRET_ACCESS_KEY=test`
-   - `AWS_DEFAULT_REGION=us-east-1`
+| Project | Collection | OPA Guardrails | Workflow Template | Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| `platform-foundation` | `col-platform-foundation` | `required-tags` (`soft_mandatory`) | `Plan and Apply` | Upstream VPC/IGW/Subnets (fires Run Triggers) |
+| `platform-data` | `col-platform-data` | `required-tags` + `security-guardrails` (`hard_mandatory`) | `Plan and Apply` | Encrypted S3 buckets & private RDS Postgres |
+| `app-services` | `col-app-services` | `required-tags` + `security-guardrails` (`hard_mandatory`) | `Plan and Apply` | EC2 + ALB workloads (triggered by foundation) |
+| `eks-platform` | `col-eks-platform` | `required-tags` + `security-guardrails` (`hard_mandatory`) | `Plan, Approval and Apply` | EKS clusters gated by `SECOPS_APPROVERS` |
+| `finops-workloads` | `col-finops-workloads` | `required-tags` (`soft_mandatory`) | `Plan with Infracost and Apply` | Uses `$INFRACOST_KEY` from collection |
+| `sandbox-chaos` | `col-sandbox-chaos` | `required-tags` + `security-guardrails` (`hard_mandatory`) | Mixed (`Plan and Apply` / `Approval`) | Plan fail, apply fail, OPA block, approval gate |
 
-## Quick Start (Bootstrap)
+## Demo LDAP Personas & Project RBAC
+
+Defined in `terrakube/.devcontainer/ldif/config-ldap.ldif` / `scripts/setup/devcontainer/ldif/config-ldap.ldif`:
+
+| Email | Password | LDAP Group | Access Scope |
+| :--- | :--- | :--- | :--- |
+| `admin@example.com` | `admin` | `TERRAKUBE_ADMIN` | Full org admin across all 6 projects |
+| `platform@example.com` | `platform` | `PLATFORM_ENGINEERS` | `write` on foundation/data/eks; `read` on app/finops/chaos |
+| `aws@example.com` | `azure` | `AWS_DEVELOPERS` | `write` on `app-services` & `sandbox-chaos`; `read` on foundation |
+| `finops@example.com` | `finops` | `FINOPS_TEAM` | `write` on `finops-workloads`; `plan` on `app-services` |
+| `secops@example.com` | `secops` | `SECOPS_APPROVERS` | Approval gates (`approve_job`) & `soft_mandatory` OPA overrides |
+| `viewer@example.com` | `viewer` | `AUDIT_VIEWERS` | `read` on `platform-foundation` & `platform-data` only |
+
+## Quick Start & Scaling to 1,000–2,000 Workspaces
+
+Create `terrakube-bootstrap/terraform.tfvars` with your local PAT (`terrakube_token = "<PAT>"`):
 
 ```bash
 cd terrakube-bootstrap
 terraform init
-terraform apply \
-  -var="terrakube_endpoint=https://terrakube-api.localhost" \
-  -var="terrakube_token=<YOUR_TERRAKUBE_PAT>"
+
+# Default: ~53 workspaces (11 hero + 7 fleet per project) — fast on H2
+terraform apply
+
+# Scale to ~1,000 workspaces (recommended against Terrakube PostgreSQL stack):
+terraform apply -var="fleet_workspaces_per_project=165" -parallelism=30
+
+# Scale to ~2,000 workspaces:
+terraform apply -var="fleet_workspaces_per_project=332" -parallelism=30
 ```
+
+### Enabling Live Infracost Pricing Breakdowns
+By default, `col-finops-workloads` stores `INFRACOST_KEY = "ico-dummy-replace-me"`. Replace it with a real Infracost API key either in the Terrakube UI (Organization → Collections → `col-finops-workloads`) or via `-var="infracost_api_key=<YOUR_KEY>"`.
