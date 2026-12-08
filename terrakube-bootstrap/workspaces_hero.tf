@@ -66,6 +66,57 @@ locals {
       template    = "plan_approval_apply"
       description = "Sandbox compute deployment requiring SECOPS_APPROVERS approval gate"
     }
+    "12-drift-manual-remediate" = {
+      project     = "drift-detection"
+      folder      = "/workspaces/11-drift-s3-app"
+      template    = "plan_apply"
+      description = "Detect-only drift scenario (+1 ~2 -0) with manual UI remediation"
+    }
+    "13-drift-auto-remediate" = {
+      project     = "drift-detection"
+      folder      = "/workspaces/11-drift-s3-app"
+      template    = "plan_apply"
+      description = "Opt-in auto-remediation drift scenario (driftAutoRemediate = true)"
+    }
+    "14-drift-scheduled-custom" = {
+      project     = "drift-detection"
+      folder      = "/workspaces/11-drift-s3-app"
+      template    = "plan_approval_apply"
+      description = "Custom cron & timezone drift scenario gated by SECOPS_APPROVERS approval"
+    }
+    "15-drift-auto-pause-error" = {
+      project     = "drift-detection"
+      folder      = "/workspaces/08-chaos-plan-fail"
+      template    = "plan_apply"
+      description = "Consecutive failure drift scenario to verify driftAutoPaused and UI Resume"
+    }
+  }
+
+  drift_workspace_vars = {
+    "12-drift-manual-remediate:bucket_name" = {
+      workspace = "12-drift-manual-remediate"
+      key       = "bucket_name"
+      value     = "terrakube-drift-manual-demo"
+      desc      = "Unique S3 bucket name for 12-drift-manual-remediate"
+    }
+    "13-drift-auto-remediate:bucket_name" = {
+      workspace = "13-drift-auto-remediate"
+      key       = "bucket_name"
+      value     = "terrakube-drift-auto-demo"
+      desc      = "Unique S3 bucket name for 13-drift-auto-remediate"
+    }
+    "14-drift-scheduled-custom:bucket_name" = {
+      workspace = "14-drift-scheduled-custom"
+      key       = "bucket_name"
+      value     = "terrakube-drift-scheduled-demo"
+      desc      = "Unique S3 bucket name for 14-drift-scheduled-custom"
+    }
+    "15-drift-auto-pause-error:missing_vpc_name" = {
+      workspace = "15-drift-auto-pause-error"
+      key       = "missing_vpc_name"
+      value     = "drift-missing-vpc"
+      desc      = "Non-existent VPC name to trigger deterministic plan failures"
+    }
   }
 
   template_ids = {
@@ -84,7 +135,7 @@ resource "terrakube_workspace_vcs" "hero" {
   description     = each.value.description
   execution_mode  = "remote"
   repository      = var.demo_repository_url
-  branch          = "main"
+  branch          = var.demo_repository_branch
   folder          = each.value.folder
   template_id     = local.template_ids[each.value.template]
   iac_type        = "terraform"
@@ -99,6 +150,19 @@ resource "terrakube_workspace_variable" "chaos_approval_prefix" {
   key             = "name_prefix"
   value           = "chaos-approved-svc"
   description     = "Unique prefix for 11-chaos-approval-gate"
+  category        = "TERRAFORM"
+  sensitive       = false
+  hcl             = false
+}
+
+resource "terrakube_workspace_variable" "drift_workspace_vars" {
+  for_each = local.drift_workspace_vars
+
+  organization_id = terrakube_organization.demo.id
+  workspace_id    = terrakube_workspace_vcs.hero[each.value.workspace].id
+  key             = each.value.key
+  value           = each.value.value
+  description     = each.value.desc
   category        = "TERRAFORM"
   sensitive       = false
   hcl             = false

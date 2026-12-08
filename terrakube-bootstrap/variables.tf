@@ -28,6 +28,12 @@ variable "demo_repository_url" {
   default     = "https://github.com/terrakube-io/terrakube-aws-emulator-demo.git"
 }
 
+variable "demo_repository_branch" {
+  description = "Git branch in the demo repository used by Terrakube workspaces."
+  type        = string
+  default     = "main"
+}
+
 variable "aws_emulator_endpoint" {
   description = "AWS Emulator endpoint URL reachable by Terrakube Executor."
   type        = string

@@ -31,6 +31,7 @@ locals {
     "app-services",
     "eks-platform",
     "sandbox-chaos",
+    "drift-detection",
   ])
 }
 

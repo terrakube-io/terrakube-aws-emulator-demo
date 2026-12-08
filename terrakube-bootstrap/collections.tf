@@ -60,6 +60,15 @@ locals {
         { key = "CHAOS_MODE", value = "enabled", category = "ENV", sensitive = false, desc = "Chaos testing flag" },
       ]
     }
+    "drift-detection" = {
+      name        = "col-drift-detection"
+      priority    = 70
+      description = "Drift detection E2E scenario defaults"
+      items = [
+        { key = "environment", value = "dev", category = "TERRAFORM", sensitive = false, desc = "Environment tag" },
+        { key = "DRIFT_SCENARIO", value = "aws-emulator", category = "ENV", sensitive = false, desc = "Drift detection E2E scenario marker" },
+      ]
+    }
   }
 
   collection_items = merge([

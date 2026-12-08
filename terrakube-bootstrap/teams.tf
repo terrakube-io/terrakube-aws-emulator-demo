@@ -61,6 +61,7 @@ locals {
     "platform:platform-foundation" = { team = terrakube_team.platform.name, project = "platform-foundation", role = "write" }
     "platform:platform-data"       = { team = terrakube_team.platform.name, project = "platform-data", role = "write" }
     "platform:eks-platform"        = { team = terrakube_team.platform.name, project = "eks-platform", role = "write" }
+    "platform:drift-detection"     = { team = terrakube_team.platform.name, project = "drift-detection", role = "write" }
     "platform:app-services"        = { team = terrakube_team.platform.name, project = "app-services", role = "read" }
     "platform:finops-workloads"    = { team = terrakube_team.platform.name, project = "finops-workloads", role = "read" }
     "platform:sandbox-chaos"       = { team = terrakube_team.platform.name, project = "sandbox-chaos", role = "read" }
@@ -69,6 +70,7 @@ locals {
     "aws_devs:platform-foundation" = { team = terrakube_team.aws_devs.name, project = "platform-foundation", role = "read" }
     "aws_devs:app-services"        = { team = terrakube_team.aws_devs.name, project = "app-services", role = "write" }
     "aws_devs:sandbox-chaos"       = { team = terrakube_team.aws_devs.name, project = "sandbox-chaos", role = "write" }
+    "aws_devs:drift-detection"     = { team = terrakube_team.aws_devs.name, project = "drift-detection", role = "write" }
 
     # FINOPS_TEAM
     "finops:finops-workloads" = { team = terrakube_team.finops.name, project = "finops-workloads", role = "write" }
@@ -77,6 +79,7 @@ locals {
     # AUDIT_VIEWERS
     "viewers:platform-foundation" = { team = terrakube_team.viewers.name, project = "platform-foundation", role = "read" }
     "viewers:platform-data"       = { team = terrakube_team.viewers.name, project = "platform-data", role = "read" }
+    "viewers:drift-detection"     = { team = terrakube_team.viewers.name, project = "drift-detection", role = "read" }
   }
 }
 
