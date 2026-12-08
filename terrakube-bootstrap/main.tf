@@ -52,7 +52,7 @@ resource "terrakube_organization_variable" "aws_default_region" {
   depends_on = [terrakube_team.admin]
 }
 
-# 6 Domain Projects
+# 7 Domain Projects
 locals {
   projects = {
     "platform-foundation" = "Core VPC networking and security foundation"
@@ -61,6 +61,7 @@ locals {
     "eks-platform"        = "Managed EKS clusters protected by OPA and SecOps approval gates"
     "finops-workloads"    = "Cost-monitored workloads using the Infracost workflow template"
     "sandbox-chaos"       = "Intentional failure scenarios (plan, apply, OPA) and approval gates"
+    "drift-detection"     = "End-to-end drift detection scenarios (manual, auto-remediate, scheduled, auto-pause)"
   }
 }
 
