@@ -5,10 +5,30 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 TFVARS_FILE="${REPO_ROOT}/terrakube-bootstrap/terraform.tfvars"
 
-TERRAKUBE_API_URL="${TERRAKUBE_API_URL:-https://terrakube-api.localhost}"
-ORGANIZATION_NAME="${ORGANIZATION_NAME:-simple-aws-emulator}"
-AWS_EMULATOR_URL="${AWS_EMULATOR_URL:-https://aws-emulator.localhost}"
-INSECURE_TLS="${INSECURE_TLS:-false}"
+read_tfvar_string() {
+  local key="$1"
+  if [[ -f "${TFVARS_FILE}" ]]; then
+    sed -nE "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*\"([^\"]+)\".*/\\1/p" "${TFVARS_FILE}" | head -n 1 || true
+  fi
+}
+
+read_tfvar_bool() {
+  local key="$1"
+  if [[ -f "${TFVARS_FILE}" ]]; then
+    sed -nE "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*(true|false).*/\\1/p" "${TFVARS_FILE}" | head -n 1 || true
+  fi
+}
+
+TFVAR_TERRAKUBE_ENDPOINT="$(read_tfvar_string "terrakube_endpoint")"
+TFVAR_ORGANIZATION_NAME="$(read_tfvar_string "organization_name")"
+TFVAR_AWS_EMULATOR_ENDPOINT="$(read_tfvar_string "aws_emulator_endpoint")"
+TFVAR_INSECURE_TLS="$(read_tfvar_bool "insecure_http_client")"
+
+TERRAKUBE_API_URL="${TERRAKUBE_API_URL:-${TFVAR_TERRAKUBE_ENDPOINT:-https://terrakube-api.localhost}}"
+ORGANIZATION_NAME="${ORGANIZATION_NAME:-${TFVAR_ORGANIZATION_NAME:-simple-aws-emulator}}"
+AWS_EMULATOR_URL="${AWS_EMULATOR_URL:-${TFVAR_AWS_EMULATOR_ENDPOINT:-https://aws-emulator.localhost}}"
+AWS_REGION="${AWS_REGION:-us-east-1}"
+INSECURE_TLS="${INSECURE_TLS:-${TFVAR_INSECURE_TLS:-false}}"
 POLL_INTERVAL_SECONDS="${POLL_INTERVAL_SECONDS:-3}"
 POLL_TIMEOUT_SECONDS="${POLL_TIMEOUT_SECONDS:-180}"
 AUTO_PAUSE_CHECKS="${AUTO_PAUSE_CHECKS:-5}"
@@ -242,6 +262,44 @@ cmd_baseline() {
   done
 }
 
+s3_request() {
+  local method="$1"
+  local url="$2"
+  local body="${3:-}"
+
+  local amz_date
+  amz_date="$(date -u +%Y%m%d)"
+  local auth_header="AWS4-HMAC-SHA256 Credential=test/${amz_date}/${AWS_REGION}/s3/aws4_request, SignedHeaders=host, Signature=0000000000000000000000000000000000000000000000000000000000000000"
+  local tmp_file http_code
+  tmp_file="$(mktemp)"
+
+  if [[ -n "${body}" ]]; then
+    http_code="$(curl "${CURL_FLAGS[@]}" -o "${tmp_file}" -w "%{http_code}" \
+      -X "${method}" \
+      -H "Authorization: ${auth_header}" \
+      -H "X-Amz-Content-Sha256: UNSIGNED-PAYLOAD" \
+      -H "Content-Type: application/xml" \
+      --data "${body}" \
+      "${url}")"
+  else
+    http_code="$(curl "${CURL_FLAGS[@]}" -o "${tmp_file}" -w "%{http_code}" \
+      -X "${method}" \
+      -H "Authorization: ${auth_header}" \
+      -H "X-Amz-Content-Sha256: UNSIGNED-PAYLOAD" \
+      "${url}")"
+  fi
+
+  if [[ "${http_code}" -lt 200 || "${http_code}" -ge 300 ]]; then
+    echo "HTTP ${http_code} ${method} ${url}" >&2
+    cat "${tmp_file}" >&2
+    echo "" >&2
+    rm -f "${tmp_file}"
+    return 1
+  fi
+
+  rm -f "${tmp_file}"
+}
+
 cmd_induce_drift() {
   local bucket="${1:-}"
   if [[ -z "${bucket}" ]]; then
@@ -254,17 +312,15 @@ cmd_induce_drift() {
   echo "Mutating bucket '${bucket}' out-of-band on ${AWS_EMULATOR_URL}..."
 
   # 1. Suspend S3 versioning (~1 change)
-  curl "${CURL_FLAGS[@]}" -f -X PUT "${base}?versioning" \
-    -H "Content-Type: application/xml" \
-    --data '<VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Status>Suspended</Status></VersioningConfiguration>' >/dev/null
+  s3_request PUT "${base}?versioning" \
+    '<VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Status>Suspended</Status></VersioningConfiguration>'
 
   # 2. Alter S3 bucket tags (~1 change)
-  curl "${CURL_FLAGS[@]}" -f -X PUT "${base}?tagging" \
-    -H "Content-Type: application/xml" \
-    --data '<Tagging xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><TagSet><Tag><Key>Environment</Key><Value>dev</Value></Tag><Tag><Key>Owner</Key><Value>out-of-band-user</Value></Tag><Tag><Key>DriftedBy</Key><Value>manual-console</Value></Tag></TagSet></Tagging>' >/dev/null
+  s3_request PUT "${base}?tagging" \
+    '<Tagging xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><TagSet><Tag><Key>Environment</Key><Value>dev</Value></Tag><Tag><Key>Owner</Key><Value>out-of-band-user</Value></Tag><Tag><Key>DriftedBy</Key><Value>manual-console</Value></Tag></TagSet></Tagging>'
 
   # 3. Delete S3 Public Access Block (+1 add on next plan)
-  curl "${CURL_FLAGS[@]}" -f -X DELETE "${base}?publicAccessBlock" >/dev/null
+  s3_request DELETE "${base}?publicAccessBlock"
 
   echo "Out-of-band drift induced on bucket '${bucket}' (expected plan: +1 ~2 -0)."
 }
@@ -366,11 +422,12 @@ Commands:
   help                      Show this help message
 
 Environment Variables:
-  TERRAKUBE_API_URL         Terrakube API base URL (default: https://terrakube-api.localhost)
-  TERRAKUBE_TOKEN           Terrakube PAT (fallback: parsed from terrakube-bootstrap/terraform.tfvars)
-  ORGANIZATION_NAME         Organization name (default: simple-aws-emulator)
-  AWS_EMULATOR_URL          AWS Emulator endpoint (default: https://aws-emulator.localhost)
-  INSECURE_TLS              Set 'true' to pass -k to curl (default: false)
+  TERRAKUBE_API_URL         Terrakube API base URL (fallback: tfvars terrakube_endpoint or https://terrakube-api.localhost)
+  TERRAKUBE_TOKEN           Terrakube PAT (fallback: tfvars terrakube_token)
+  ORGANIZATION_NAME         Organization name (fallback: tfvars organization_name or simple-aws-emulator)
+  AWS_EMULATOR_URL          AWS Emulator endpoint (fallback: tfvars aws_emulator_endpoint or https://aws-emulator.localhost)
+  AWS_REGION                AWS region used for S3 routing header (default: us-east-1)
+  INSECURE_TLS              Set 'true' to pass -k to curl (fallback: tfvars insecure_http_client or false)
   AUTO_PAUSE_CHECKS         Failure checks run by 'full' on 15-drift-auto-pause-error (default: 5)
 EOF
 }
