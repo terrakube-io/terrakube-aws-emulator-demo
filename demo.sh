@@ -52,7 +52,7 @@ TFVAR_AWS_EMULATOR_ENDPOINT="$(read_tfvar_string "aws_emulator_endpoint")"
 TFVAR_INSECURE_TLS="$(read_tfvar_bool "insecure_http_client")"
 TFVAR_DEMO_BRANCH="$(read_tfvar_string "demo_repository_branch")"
 
-TERRAKUBE_API_URL="${TERRAKUBE_API_URL:-${TFVAR_TERRAKUBE_ENDPOINT:-https://terrakube-api.localhost}}"
+TERRAKUBE_API_URL="${TFVAR_TERRAKUBE_ENDPOINT:-https://terrakube-api.localhost}"
 TERRAKUBE_REGISTRY_URL="${TERRAKUBE_REGISTRY_URL:-${TERRAKUBE_API_URL/terrakube-api./terrakube-registry.}}"
 TERRAKUBE_UI_URL="${TERRAKUBE_UI_URL:-${TERRAKUBE_API_URL/terrakube-api./terrakube.}}"
 ORGANIZATION_NAME="${ORGANIZATION_NAME:-${TFVAR_ORGANIZATION_NAME:-simple-aws-emulator}}"
