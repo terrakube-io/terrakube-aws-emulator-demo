@@ -169,23 +169,21 @@ resource "terrakube_workspace_variable" "drift_workspace_vars" {
 }
 
 # Run Triggers from 01-platform-network
+# Omit template_id so each destination workspace uses its default template (avoids Elide LAZY proxy template id="null" mismatch).
 resource "terrakube_workspace_run_trigger" "network_to_app_workload" {
   source_workspace_id      = terrakube_workspace_vcs.hero["01-platform-network"].id
   destination_workspace_id = terrakube_workspace_vcs.hero["03-app-workload"].id
-  template_id              = terrakube_organization_template.plan_apply.id
   enabled                  = true
 }
 
 resource "terrakube_workspace_run_trigger" "network_to_ec2_service" {
   source_workspace_id      = terrakube_workspace_vcs.hero["01-platform-network"].id
   destination_workspace_id = terrakube_workspace_vcs.hero["06-app-ec2-service"].id
-  template_id              = terrakube_organization_template.plan_apply.id
   enabled                  = true
 }
 
 resource "terrakube_workspace_run_trigger" "network_to_eks" {
   source_workspace_id      = terrakube_workspace_vcs.hero["01-platform-network"].id
   destination_workspace_id = terrakube_workspace_vcs.hero["05-eks-core-cluster"].id
-  template_id              = terrakube_organization_template.plan_approval_apply.id
   enabled                  = true
 }

@@ -66,6 +66,7 @@ AUTO_PAUSE_CHECKS="${AUTO_PAUSE_CHECKS:-5}"
 PROFILE="default"
 FLEET_PER_PROJECT=""
 PARALLELISM=""
+PARALLELISM_EXPLICIT="false"
 DEMO_BRANCH="${DEMO_BRANCH:-${TFVAR_DEMO_BRANCH:-}}"
 INFRACOST_KEY_OVERRIDE=""
 CLI_TOKEN=""
@@ -132,10 +133,12 @@ parse_args() {
         ;;
       --parallelism)
         PARALLELISM="${2:-}"
+        PARALLELISM_EXPLICIT="true"
         shift 2
         ;;
       --parallelism=*)
         PARALLELISM="${1#*=}"
+        PARALLELISM_EXPLICIT="true"
         shift
         ;;
       --branch)
@@ -556,30 +559,36 @@ reconcile_bootstrap_state() {
     else
       log_info "Fresh bootstrap: organization '${ORGANIZATION_NAME}' will be created."
     fi
-    return 0
-  fi
-
-  if [[ -n "${state_org_id}" && "${state_org_id}" != "${live_org_id}" ]]; then
-    if [[ "${FORCE_RESET}" == "true" ]]; then
-      log_warn "State org ID (${state_org_id}) != live org ID (${live_org_id}). Removing local state (--force-reset)."
-      rm -f "${TFSTATE_FILE}" "${TFSTATE_FILE}.backup"
-    else
-      log_err "Organization '${ORGANIZATION_NAME}' exists in Terrakube (${live_org_id}), but local terraform.tfstate points to a different ID (${state_org_id})."
-      log_err "Delete the org in Terrakube or re-run with --force-reset if you want to drop the local state."
-      exit 1
-    fi
-  elif [[ -n "${live_org_id}" && ! -f "${TFSTATE_FILE}" ]]; then
-    log_err "Organization '${ORGANIZATION_NAME}' already exists in Terrakube (${live_org_id}), but no local terraform.tfstate exists."
-    log_err "Delete the existing org or restart H2 before re-running bootstrap."
-    exit 1
-  else
+  elif [[ "${FORCE_RESET}" == "true" ]]; then
+    local state_desc="${state_org_id:-missing/empty}"
+    log_warn "Soft-deleting organization '${ORGANIZATION_NAME}' (${live_org_id}) and clearing local state '${state_desc}' (--force-reset)..."
+    local suffix del_payload
+    suffix="$(date +%s | tail -c 5)"
+    del_payload="$(jq -nc --arg id "${live_org_id}" --arg name "${ORGANIZATION_NAME}_DEL_${suffix}" \
+      '{data: {type: "organization", id: $id, attributes: {disabled: true, name: $name, description: "Deleted by demo.sh --force-reset"}}}')"
+    api_request PATCH "/api/v1/organization/${live_org_id}" "${del_payload}" >/dev/null
+    rm -f "${TFSTATE_FILE}" "${TFSTATE_FILE}.backup"
+    log_ok "Soft-deleted organization '${ORGANIZATION_NAME}' and cleared local state."
+  elif [[ "${state_org_id}" == "${live_org_id}" ]]; then
     log_ok "Local terraform.tfstate matches live organization '${ORGANIZATION_NAME}' (${live_org_id})."
+  else
+    local state_desc="${state_org_id:-missing/empty}"
+    log_err "Organization '${ORGANIZATION_NAME}' (${live_org_id}) exists in Terrakube, but local terraform.tfstate is '${state_desc}'."
+    log_err "Re-run with '--force-reset' (e.g. './demo.sh init --force-reset') to delete the orphaned org and re-provision cleanly."
+    exit 1
   fi
 }
 
 run_terraform_bootstrap() {
   require_cmd terraform
   resolve_profile_settings
+
+  local tf_ver
+  tf_ver="$(terraform version 2>/dev/null | head -n 1 || true)"
+  if [[ "${PARALLELISM_EXPLICIT}" != "true" && "${PARALLELISM}" -gt 1 && "${tf_ver}" =~ Terraform[[:space:]]v1\.16\. ]]; then
+    log_warn "Detected ${tf_ver} (known ObjectStatus(0) panic with parallel local-state writes); capping -parallelism=1 (pass --parallelism N to override)."
+    PARALLELISM=1
+  fi
 
   log_step "Bootstrapping '${ORGANIZATION_NAME}' (profile=${PROFILE}, fleet/project=${FLEET_PER_PROJECT}, parallelism=${PARALLELISM})"
   reconcile_bootstrap_state
@@ -669,6 +678,20 @@ print_workspace_drift_summary() {
 
 drift_configure() {
   local org_id="$1"
+  local strict="${2:-true}"
+  local probe_ws_id probe_resp
+
+  probe_ws_id="$(resolve_workspace_id "${org_id}" "12-drift-manual-remediate")"
+  probe_resp="$(api_request GET "/api/v1/organization/${org_id}/workspace/${probe_ws_id}")"
+  if ! printf '%s' "${probe_resp}" | jq -e '.data.attributes | has("driftDetectionEnabled")' >/dev/null 2>&1; then
+    if [[ "${strict}" == "false" ]]; then
+      log_warn "Terrakube API does not expose driftDetectionEnabled on workspace; skipping drift detection configuration."
+      return 0
+    fi
+    log_err "Terrakube API does not expose driftDetectionEnabled on workspace; drift commands require a Terrakube API build with drift detection enabled."
+    return 1
+  fi
+
   log_step "Configuring drift detection settings on 4 drift-detection workspaces"
 
   patch_workspace_drift "${org_id}" "12-drift-manual-remediate" \
@@ -1003,7 +1026,7 @@ cmd_init() {
 
   local org_id
   org_id="$(resolve_org_id)"
-  drift_configure "${org_id}"
+  drift_configure "${org_id}" "false"
 
   if [[ "${WITH_DEMO}" == "true" ]]; then
     run_hero_demo "${org_id}"
