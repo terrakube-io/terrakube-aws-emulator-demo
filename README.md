@@ -1,10 +1,11 @@
 # Terrakube + AWS Emulator End-to-End Demo
 
-An end-to-end Terrakube enterprise demo repository showcasing realistic multi-project governance, RBAC, Infracost, OPA policies, Run Triggers, Variable Collections, failure modes, and scalable fleets (from ~53 to 1,000–2,000+ workspaces) against the official [AWS Emulator](https://github.com/aws/aws-emulator) with zero real AWS spend.
+An end-to-end Terrakube enterprise demo repository showcasing realistic multi-project governance, RBAC, Infracost, OPA policies, Run Triggers, Variable Collections, drift detection, failure modes, and scalable fleets (from 15 hero workspaces up to 1,000–2,000+ workspaces) against the official [AWS Emulator](https://github.com/aws/aws-emulator) with zero real AWS spend.
 
 ## Repository Structure
 
 ```text
+├── demo.sh                       # Unified CLI: setup, H2 state recovery, hero runs, drift E2E & scaling
 ├── modules/                      # 6 Private Terrakube Registry modules (folder + tag_prefix)
 │   ├── network/                  # Tag: network/v1.0.0      (VPC, IGW, 2x subnets, SG)
 │   ├── s3-bucket/                # Tag: s3-bucket/v1.0.0    (S3 bucket, versioning, AES256, public access block)
@@ -12,7 +13,7 @@ An end-to-end Terrakube enterprise demo repository showcasing realistic multi-pr
 │   ├── rds-database/             # Tag: rds-database/v1.0.0 (PostgreSQL RDS + DB subnet group + SG)
 │   ├── eks-cluster/              # Tag: eks-cluster/v1.0.0  (EKS cluster + node group + IAM roles)
 │   └── ec2-service/              # Tag: ec2-service/v1.0.0  (Standalone EC2 + SG + IMDSv2)
-├── workspaces/                   # 10 reusable workspace definitions
+├── workspaces/                   # 11 reusable workspace definitions
 │   ├── 01-platform-network/
 │   ├── 02-platform-storage/
 │   ├── 03-app-workload/
@@ -28,7 +29,7 @@ An end-to-end Terrakube enterprise demo repository showcasing realistic multi-pr
 │   ├── required-tags/            # soft_mandatory (global)
 │   └── security-guardrails/      # hard_mandatory (project-scoped)
 ├── scripts/
-│   └── drift-e2e.sh              # Automated curl/jq Drift Detection E2E helper
+│   └── drift-e2e.sh              # Backward-compatible wrapper -> ./demo.sh drift
 └── terrakube-bootstrap/          # Pure Terraform stack provisioning simple-aws-emulator
 ```
 
@@ -57,26 +58,30 @@ Defined in `terrakube/.devcontainer/ldif/config-ldap.ldif` / `scripts/setup/devc
 | `secops@example.com` | `secops` | `SECOPS_APPROVERS` | Approval gates (`approve_job`) & `soft_mandatory` OPA overrides |
 | `viewer@example.com` | `viewer` | `AUDIT_VIEWERS` | `read` on `platform-foundation`, `platform-data` & `drift-detection` |
 
-## Quick Start & Scaling to 1,000–2,000 Workspaces
+## Quick Start (`./demo.sh`)
 
-Create `terrakube-bootstrap/terraform.tfvars` with your local PAT (`terrakube_token = "<PAT>"`):
+Run a single command from the repository root — `./demo.sh init` checks local service health, prompts for a fresh PAT if missing or expired (and saves it to `terrakube-bootstrap/terraform.tfvars`), automatically cleans up stale `terraform.tfstate` after an H2 devcontainer restart, runs `terraform apply`, waits for all 6 Registry modules to index `1.0.0`, and configures the 4 drift-detection workspaces:
 
 ```bash
-cd terrakube-bootstrap
-terraform init
+# Default setup (~57 workspaces: 15 hero + 7 fleet per project) — fast on H2
+./demo.sh init
 
-# Default: ~53 workspaces (11 hero + 7 fleet per project) — fast on H2
-terraform apply
+# Minimal setup (15 hero workspaces only) + run hero jobs + run drift E2E
+./demo.sh init --profile minimal --with-demo --with-drift
 
-# Scale to ~1,000 workspaces (recommended against Terrakube PostgreSQL stack):
-terraform apply -var="fleet_workspaces_per_project=165" -parallelism=30
+# Scale to ~1,000 or ~2,000 workspaces (recommended against Terrakube PostgreSQL stack)
+./demo.sh init --profile 1k
+./demo.sh init --profile 2k
 
-# Scale to ~2,000 workspaces:
-terraform apply -var="fleet_workspaces_per_project=332" -parallelism=30
+# Inspect live status, module versions, drift summary, and demo logins
+./demo.sh status
 ```
 
+> [!TIP]
+> Restarting the Terrakube Dev Container with H2 wipes the in-memory database. Just run `./demo.sh init` again — it detects that `simple-aws-emulator` no longer exists, clears stale local state automatically, prompts for your new PAT, and re-provisions everything cleanly.
+
 ### Enabling Live Infracost Pricing Breakdowns
-Terrakube natively runs Infracost when `INFRACOST_API_KEY` is present. By default, `col-finops-workloads` stores `INFRACOST_API_KEY = "ico-dummy-replace-me"`. Replace it with a real Infracost API key either in the Terrakube UI (Organization → Collections → `col-finops-workloads`) or via `-var="infracost_api_key=<YOUR_KEY>"`.
+Terrakube natively runs Infracost when `INFRACOST_API_KEY` is present. By default, `col-finops-workloads` stores `INFRACOST_API_KEY = "ico-dummy-replace-me"`. Replace it with a real Infracost API key either in the Terrakube UI (Organization → Collections → `col-finops-workloads`) or via `./demo.sh init --infracost-key <YOUR_KEY>`.
 
 ## Testing Drift Detection End-to-End
 
@@ -89,27 +94,24 @@ The `drift-detection` project is **hero-only** (4 workspaces) so drift counts, a
 | `14-drift-scheduled-custom` | Custom Quartz cron & timezone + `SECOPS_APPROVERS` approval gate | `terrakube-drift-scheduled-demo` |
 | `15-drift-auto-pause-error` | Consecutive plan failures → `driftAutoPaused = true` → UI **Resume** | `drift-missing-vpc` |
 
-### 1. Provision (or Update) the Demo Stack
-To point workspaces at this feature branch before merging to `main`:
-
+### 1. Provision (or Point to a Feature Branch)
 ```bash
-cd terrakube-bootstrap
-terraform apply -var="demo_repository_branch=feat/drift-detection-demo"
+./demo.sh init --branch feat/drift-detection-demo
 ```
 
-### 2. Run the Automated E2E Helper (`scripts/drift-e2e.sh`)
-`scripts/drift-e2e.sh` requires only `curl` and `jq` (it reads `terrakube_token` from `terrakube-bootstrap/terraform.tfvars` if `TERRAKUBE_TOKEN` is unset):
+### 2. Run the Automated E2E Drift Flows
+All drift commands are built into `./demo.sh drift` (`./scripts/drift-e2e.sh` also works as a backward-compatible wrapper):
 
 ```bash
 # Run the complete E2E lifecycle (configure -> baseline -> induce drift -> check -> auto-pause)
-./scripts/drift-e2e.sh full
+./demo.sh drift full
 
 # Or execute individual steps:
-./scripts/drift-e2e.sh configure
-./scripts/drift-e2e.sh baseline
-./scripts/drift-e2e.sh induce-drift terrakube-drift-manual-demo
-./scripts/drift-e2e.sh check 12-drift-manual-remediate
-./scripts/drift-e2e.sh status
+./demo.sh drift configure
+./demo.sh drift baseline
+./demo.sh drift induce-drift terrakube-drift-manual-demo
+./demo.sh drift check 12-drift-manual-remediate
+./demo.sh drift status
 ```
 
 ### 3. Verify in the Terrakube UI
